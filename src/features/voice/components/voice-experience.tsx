@@ -15,17 +15,20 @@ export function VoiceExperience() {
   const { state, latestTurn, toggle } = useVoiceSession();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const isSessionOpen = state.phase === "active" || state.phase === "turning";
 
   const status =
     state.phase === "idle"
       ? "轻触开始"
       : state.phase === "listening"
-        ? "正在聆听..."
-        : "现在可以开始翻译";
+        ? state.notice ?? "请对着球说“开始中英同传”"
+        : state.phase === "turning"
+          ? "正在翻译..."
+          : state.notice ?? "同传已开始，等待讲话";
 
   const handleToggle = () => {
     setSettingsOpen(false);
-    if (state.phase !== "idle") setHistoryOpen(false);
+    setHistoryOpen(false);
     toggle();
   };
 
@@ -43,9 +46,7 @@ export function VoiceExperience() {
           initial={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.58, ease: [0.16, 1, 0.3, 1] }}
         >
-          <h1 className={styles.wordmark} translate="no">
-            lingow
-          </h1>
+          <h1 className={styles.wordmark} translate="no">lingow</h1>
           <button
             aria-controls="settings-panel"
             aria-expanded={settingsOpen}
@@ -60,9 +61,7 @@ export function VoiceExperience() {
         </motion.header>
 
         <motion.section
-          animate={{
-            y: state.phase === "active" && latestTurn ? "-9dvh" : 0,
-          }}
+          animate={{ y: isSessionOpen && latestTurn ? "-9dvh" : 0 }}
           className={styles.voiceStage}
           transition={{ type: "spring", stiffness: 110, damping: 21 }}
         >
@@ -72,40 +71,27 @@ export function VoiceExperience() {
             aria-live="polite"
             className={styles.statusText}
             initial={{ opacity: 0, y: 6 }}
-            key={state.phase}
-            transition={{
-              delay: 0.04,
-              type: "spring",
-              stiffness: 260,
-              damping: 24,
-            }}
+            key={status}
+            transition={{ delay: 0.04, type: "spring", stiffness: 260, damping: 24 }}
           >
             {status}
           </motion.p>
         </motion.section>
 
-        {latestTurn && !historyOpen ? (
+        {isSessionOpen && !historyOpen ? (
           <div className={styles.latestSlot}>
-            <LatestTranslation
-              onOpen={() => setHistoryOpen(true)}
-              turn={latestTurn}
-            />
+            <LatestTranslation onOpen={() => setHistoryOpen(true)} turn={latestTurn} />
           </div>
         ) : null}
 
         {historyOpen ? (
           <div className={styles.overlaySlot}>
-            <HistoryOverlay
-              onClose={() => setHistoryOpen(false)}
-              turns={state.turns}
-            />
+            <HistoryOverlay onClose={() => setHistoryOpen(false)} turns={state.turns} />
           </div>
         ) : null}
 
         <AnimatePresence>
-          {settingsOpen ? (
-            <SettingsPanel onClose={() => setSettingsOpen(false)} />
-          ) : null}
+          {settingsOpen ? <SettingsPanel onClose={() => setSettingsOpen(false)} /> : null}
         </AnimatePresence>
       </main>
     </MotionConfig>

@@ -15,6 +15,7 @@ export function VoiceControl({
   onActivate: () => void;
 }) {
   const isIdle = phase === "idle";
+  const isInterpreting = phase === "active" || phase === "turning";
 
   return (
     <motion.button
@@ -24,13 +25,13 @@ export function VoiceControl({
       type="button"
       whileTap={{ scale: 0.98 }}
     >
-      {isIdle ? (
+      {!isInterpreting ? (
         <motion.span
           animate={{ opacity: 1, scale: 1 }}
           className={styles.voiceVisual}
-          data-testid="idle-voice-ring"
+          data-testid={isIdle ? "idle-voice-ring" : "listening-voice-orb"}
           initial={{ opacity: 1, scale: 0.9 }}
-          key="idle"
+          key={isIdle ? "idle" : "listening"}
           transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
         >
           <AuroraOrb />

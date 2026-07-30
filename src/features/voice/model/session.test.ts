@@ -2,66 +2,47 @@ import { describe, expect, it } from "vitest";
 
 import { initialSession, sessionReducer } from "./session";
 
+const firstTurn = {
+  id: "turn-1",
+  sourceLanguage: "中文",
+  targetLanguage: "EN",
+  source: "你好，欢迎参加会议。",
+  translation: "Hello, welcome to the meeting.",
+};
+
 describe("sessionReducer", () => {
-  it("moves from idle to an active bilingual session", () => {
+  it("moves through the intentional voice-session phases", () => {
     const listening = sessionReducer(initialSession, { type: "START" });
     const active = sessionReducer(listening, { type: "ACTIVATE" });
+    const turning = sessionReducer(active, { type: "TURN_STARTED" });
 
     expect(listening.phase).toBe("listening");
     expect(active.phase).toBe("active");
+    expect(turning.phase).toBe("turning");
   });
 
-  it("stores every turn while exposing the newest one last", () => {
-    const first = {
-      id: "turn-1",
-      sourceLanguage: "中文",
-      targetLanguage: "EN",
-      source: "你好，请问这里怎么去主会场？",
-      translation: "Hello, how can I get to the main venue?",
-    };
-    const second = {
-      id: "turn-2",
-      sourceLanguage: "EN",
-      targetLanguage: "中文",
-      source: "Go straight and turn left at the information desk.",
-      translation: "直走，在服务台左转。",
-    };
-
+  it("updates the subtitle source with the latest translation turn", () => {
     const state = sessionReducer(
-      sessionReducer({ ...initialSession, phase: "active" }, { type: "ADD_TURN", turn: first }),
-      { type: "ADD_TURN", turn: second },
+      sessionReducer({ ...initialSession, phase: "turning" }, { type: "ADD_TURN", turn: firstTurn }),
+      { type: "TURN_COMPLETE" },
     );
 
-    expect(state.turns).toEqual([first, second]);
-    expect(state.turns.at(-1)).toEqual(second);
+    expect(state.phase).toBe("active");
+    expect(state.turns.at(-1)).toEqual(firstTurn);
   });
 
-  it("returns to a clean idle state when the session ends", () => {
-    const active = {
-      ...initialSession,
-      phase: "active" as const,
-      turns: [
-        {
-          id: "turn-1",
-          sourceLanguage: "中文",
-          targetLanguage: "EN",
-          source: "你好",
-          translation: "Hello",
-        },
-      ],
-    };
-
-    expect(sessionReducer(active, { type: "END" })).toEqual(initialSession);
-  });
-
-  it("keeps the UI usable when microphone access falls back", () => {
-    const state = sessionReducer(initialSession, {
-      type: "FALLBACK",
-      message: "无法使用麦克风，已切换为演示模式",
+  it("keeps a non-start reply in listening instead of opening a session", () => {
+    const state = sessionReducer(sessionReducer(initialSession, { type: "START" }), {
+      type: "ASSISTANT_REPLY",
+      message: "请说“开始中英同传”来启动。",
     });
 
     expect(state.phase).toBe("listening");
-    expect(state.audioMode).toBe("simulated");
-    expect(state.notice).toContain("演示模式");
+    expect(state.turns).toEqual([]);
+  });
+
+  it("returns to a clean idle state when the session ends", () => {
+    const active = { ...initialSession, phase: "active" as const, turns: [firstTurn] };
+    expect(sessionReducer(active, { type: "END" })).toEqual(initialSession);
   });
 });

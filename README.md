@@ -20,6 +20,19 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Voice services
+
+Copy `.env.example` to `.env.local` and set `DASHSCOPE_API_KEY` on the server. The browser never receives this key.
+
+The UI sends captured PCM audio only to the local Next.js API routes:
+
+- `POST /api/asr` for Aliyun Qwen realtime ASR
+- `POST /api/intent` for the restricted start/help/identity/end intent gate
+- `POST /api/translate` for Chinese-English interpretation
+- `POST /api/tts` for Qwen TTS playback audio
+
+The app does not enter translation mode until `/api/intent` returns `start_session`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

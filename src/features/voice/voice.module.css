@@ -233,6 +233,16 @@
   white-space: nowrap;
 }
 
+.waitingSubtitle {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: clamp(0.84rem, 1.1vw, 0.96rem);
+  font-weight: 430;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .translationText {
   color: var(--muted);
 }

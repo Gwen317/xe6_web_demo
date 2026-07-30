@@ -6,7 +6,30 @@ import { motion } from "motion/react";
 import type { TranslationTurn } from "../model/session";
 import styles from "../voice.module.css";
 
-export function LatestTranslation({ turn, onOpen }: { turn: TranslationTurn; onOpen: () => void }) {
+export function LatestTranslation({
+  turn,
+  onOpen,
+}: {
+  turn?: TranslationTurn;
+  onOpen: () => void;
+}) {
+  if (!turn) {
+    return (
+      <button
+        aria-label="查看完整会话记录"
+        className={styles.latestTranslation}
+        onClick={onOpen}
+        type="button"
+      >
+        <span className={styles.language}>同传</span>
+        <span className={styles.waitingSubtitle}>等待讲话</span>
+        <span className={styles.historyCaret} aria-hidden="true">
+          <CaretRight size={15} weight="regular" />
+        </span>
+      </button>
+    );
+  }
+
   return (
     <button aria-label="查看完整会话记录" className={styles.latestTranslation} onClick={onOpen} type="button">
       <motion.span animate={{ opacity: 1, y: 0 }} className={styles.language} initial={{ opacity: 0, y: 8 }} key={`${turn.id}-source-language`} transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}>
