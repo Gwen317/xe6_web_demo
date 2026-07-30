@@ -102,44 +102,83 @@ function asrWebSocketUrl(baseUrl: string, model: string) {
   return url.toString();
 }
 
+function configuredNumber(name: string, fallback: number, minimum: number, maximum: number) {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value >= minimum && value <= maximum ? value : fallback;
+}
+
+function asrVadSettings() {
+  return {
+    threshold: configuredNumber("ASR_VAD_THRESHOLD", 0.45, 0, 1),
+    silenceDuration: configuredNumber("ASR_SILENCE_DURATION_MS", 600, 100, 5_000),
+  };
+}
+
 export async function transcribePcm(audio: Uint8Array, sampleRate: number) {
   if (!audio.byteLength) throw new VoiceServiceError("Audio is required.", "audio_required", 400);
   const { baseUrl, model, apiKey } = readConfig("ASR");
   const endpoint = asrWebSocketUrl(baseUrl, model);
+  const { threshold, silenceDuration } = asrVadSettings();
 
   return new Promise<{ transcript: string; language: string }>((resolve, reject) => {
     let transcript = "";
     let settled = false;
+    let audioSent = false;
+    let frameTimer: ReturnType<typeof setTimeout> | undefined;
+    const socket = new WebSocket(endpoint, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
     const finish = (result: { transcript: string; language: string } | VoiceServiceError) => {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
+      if (frameTimer) clearTimeout(frameTimer);
       socket.close();
       if (result instanceof VoiceServiceError) reject(result);
       else resolve(result);
     };
-    const socket = new WebSocket(endpoint, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
     const timeout = setTimeout(
       () => finish(new VoiceServiceError("ASR request timed out.", "asr_timeout", 504)),
       30_000,
     );
 
+    const sendEvent = (event: Record<string, unknown>) => {
+      socket.send(JSON.stringify({ event_id: crypto.randomUUID(), ...event }));
+    };
+    const streamAudio = () => {
+      const bytesPerFrame = Math.max(2, Math.floor(sampleRate / 10) * 2);
+      let offset = 0;
+      const sendNextFrame = () => {
+        if (settled) return;
+        if (offset >= audio.byteLength) {
+          frameTimer = setTimeout(
+            () => sendEvent({ type: "session.finish" }),
+            Math.max(300, silenceDuration),
+          );
+          return;
+        }
+        const frame = audio.subarray(offset, offset + bytesPerFrame);
+        offset += frame.byteLength;
+        sendEvent({ type: "input_audio_buffer.append", audio: Buffer.from(frame).toString("base64") });
+        frameTimer = setTimeout(sendNextFrame, 100);
+      };
+      sendNextFrame();
+    };
+
     socket.once("open", () => {
-      socket.send(
-        JSON.stringify({
-          type: "session.update",
-          session: {
-            input_audio_format: "pcm",
-            sample_rate: sampleRate,
-            input_audio_transcription: {},
-            turn_detection: { type: "server_vad", threshold: 0.45, silence_duration_ms: 600 },
+      sendEvent({
+        type: "session.update",
+        session: {
+          input_audio_format: "pcm",
+          sample_rate: sampleRate,
+          input_audio_transcription: {},
+          turn_detection: {
+            type: "server_vad",
+            threshold,
+            silence_duration_ms: silenceDuration,
           },
-        }),
-      );
-      socket.send(JSON.stringify({ type: "input_audio_buffer.append", audio: Buffer.from(audio).toString("base64") }));
-      socket.send(JSON.stringify({ type: "session.finish" }));
+        },
+      });
     });
     socket.on("message", (payload) => {
       try {
@@ -149,9 +188,24 @@ export async function transcribePcm(audio: Uint8Array, sampleRate: number) {
           language?: string;
           error?: { message?: string };
         };
+        if (event.type === "session.updated" && !audioSent) {
+          audioSent = true;
+          streamAudio();
+          return;
+        }
         if (event.type === "conversation.item.input_audio_transcription.completed") {
           transcript = event.transcript?.trim() ?? "";
-          if (transcript) finish({ transcript, language: event.language === "en" ? "en-US" : "zh-CN" });
+          if (transcript) {
+            finish({
+              transcript,
+              language: event.language?.startsWith("en") ? "en-US" : "zh-CN",
+            });
+          }
+          return;
+        }
+        if (event.type === "session.finished") {
+          finish(new VoiceServiceError("ASR did not detect speech.", "asr_no_speech", 422));
+          return;
         }
         if (event.type === "error" || event.type?.endsWith(".failed")) {
           finish(new VoiceServiceError("ASR request failed.", "asr_request_failed"));
