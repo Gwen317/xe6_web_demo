@@ -12,16 +12,13 @@ import { SettingsPanel } from "./settings-panel";
 import { VoiceControl } from "./voice-control";
 
 export function VoiceExperience() {
-  const { state, latestTurn, toggle } = useVoiceSession();
+  const { state, latestTurn, statusMessage, hintMessage, toggle } =
+    useVoiceSession();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const status =
-    state.phase === "idle"
-      ? "轻触开始"
-      : state.phase === "listening"
-        ? "正在聆听..."
-        : "现在可以开始翻译";
+  const status = statusMessage;
+  const hint = hintMessage;
 
   const handleToggle = () => {
     setSettingsOpen(false);
@@ -72,7 +69,7 @@ export function VoiceExperience() {
             aria-live="polite"
             className={styles.statusText}
             initial={{ opacity: 0, y: 6 }}
-            key={state.phase}
+            key={status}
             transition={{
               delay: 0.04,
               type: "spring",
@@ -82,6 +79,17 @@ export function VoiceExperience() {
           >
             {status}
           </motion.p>
+          {hint ? (
+            <motion.p
+              animate={{ opacity: 1, y: 0 }}
+              className={styles.hintText}
+              initial={{ opacity: 0, y: 4 }}
+              key={hint}
+              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {hint}
+            </motion.p>
+          ) : null}
         </motion.section>
 
         {latestTurn && !historyOpen ? (

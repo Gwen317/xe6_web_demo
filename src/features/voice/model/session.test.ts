@@ -14,15 +14,15 @@ describe("sessionReducer", () => {
   it("stores every turn while exposing the newest one last", () => {
     const first = {
       id: "turn-1",
-      sourceLanguage: "中文",
-      targetLanguage: "EN",
+      sourceLanguage: "普通话",
+      targetLanguage: "English",
       source: "你好，请问这里怎么去主会场？",
       translation: "Hello, how can I get to the main venue?",
     };
     const second = {
       id: "turn-2",
-      sourceLanguage: "EN",
-      targetLanguage: "中文",
+      sourceLanguage: "English",
+      targetLanguage: "普通话",
       source: "Go straight and turn left at the information desk.",
       translation: "直走，在服务台左转。",
     };
@@ -34,6 +34,17 @@ describe("sessionReducer", () => {
 
     expect(state.turns).toEqual([first, second]);
     expect(state.turns.at(-1)).toEqual(second);
+  });
+
+  it("moves through processing and playing before returning to active", () => {
+    const active = { ...initialSession, phase: "active" as const };
+    const processing = sessionReducer(active, { type: "PROCESSING" });
+    const playing = sessionReducer(processing, { type: "PLAYING" });
+    const restored = sessionReducer(playing, { type: "ACTIVATE" });
+
+    expect(processing.phase).toBe("processing");
+    expect(playing.phase).toBe("playing");
+    expect(restored.phase).toBe("active");
   });
 
   it("returns to a clean idle state when the session ends", () => {

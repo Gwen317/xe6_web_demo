@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lingow Web Demo
 
-## Getting Started
+Lingow 智能同声传译 Web 演示：Next.js UI + Python 语音后端（ASR / 翻译 / TTS / 企业微信）。
 
-First, run the development server:
+## 快速启动（macOS）
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+chmod +x start-mac.sh stop-mac.sh
+cp backend/.env.example backend/.env    # 填入百炼 API Key
+cp .env.example .env.local              # 可选：企微 Webhook
+./start-mac.sh
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+浏览器打开 **http://localhost:3000**
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 目录结构
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+├── src/                 # Next.js UI（语音动效、语音指令、API 代理）
+├── backend/             # FastAPI 语音后端
+├── start-mac.sh         # 一键启动
+├── stop-mac.sh          # 停止服务
+└── DEMO_SCRIPT.md       # 录演示视频话术稿
+```
 
-## Learn More
+## 配置
 
-To learn more about Next.js, take a look at the following resources:
+| 文件 | 说明 |
+| --- | --- |
+| `backend/.env` | `DASHSCOPE_API_KEY`、可选 `WECHAT_WEBHOOK_URL` |
+| `.env.local` | `NEXT_PUBLIC_WECHAT_WEBHOOK_URL`（前端启动时同步到后端） |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 语音指令
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+详见 [VOICE_COMMANDS.md](./VOICE_COMMANDS.md)
 
-## Deploy on Vercel
+## 技术栈
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- 前端：Next.js 16、React 19、Motion
+- 后端：FastAPI、阿里云百炼（qwen3-asr / qwen3.6-flash / cosyvoice-v2）
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 端口
+
+| 服务 | 地址 |
+| --- | --- |
+| Web UI | http://localhost:3000 |
+| 后端 API | http://127.0.0.1:8000 |

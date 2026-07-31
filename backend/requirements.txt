@@ -1,0 +1,8 @@
+fastapi>=0.116,<1
+uvicorn[standard]>=0.35,<1
+python-multipart>=0.0.20,<1
+python-dotenv>=1.0,<2
+requests>=2.32,<3
+# macOS 自带 Python 3.9 使用 LibreSSL，与 urllib3 2.x 不兼容。
+urllib3>=1.26,<2
+

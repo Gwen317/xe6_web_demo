@@ -1,0 +1,2 @@
+export const DEFAULT_WECHAT_WEBHOOK_URL =
+  process.env.NEXT_PUBLIC_WECHAT_WEBHOOK_URL ?? "";

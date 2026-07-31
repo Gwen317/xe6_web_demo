@@ -1,0 +1,2005 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>普通话 ⇄ 粤语语音翻译</title>
+  <style>
+    :root {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #111827;
+      background: #f7f8fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(37, 99, 235, .08), transparent 34%),
+        #f7f8fa;
+    }
+    main {
+      width: min(560px, calc(100vw - 32px));
+      min-height: 560px;
+      padding: 42px;
+      border: 1px solid #e5e7eb;
+      border-radius: 28px;
+      background: rgba(255, 255, 255, .94);
+      box-shadow: 0 24px 70px rgba(17, 24, 39, .08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+    }
+    .title { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+    .subtitle { margin-top: 8px; color: #6b7280; font-size: 14px; }
+    .orb-wrap {
+      position: relative;
+      width: 230px;
+      height: 230px;
+      display: grid;
+      place-items: center;
+    }
+    .orb-ring, .orb {
+      position: absolute;
+      border-radius: 999px;
+    }
+    .orb-ring {
+      inset: 8px;
+      border: 1px solid rgba(37, 99, 235, .15);
+      transition: transform .2s ease, opacity .2s ease;
+    }
+    .orb {
+      width: 142px;
+      height: 142px;
+      background: linear-gradient(145deg, #2563eb, #60a5fa);
+      box-shadow: 0 18px 45px rgba(37, 99, 235, .3);
+      transform: scale(var(--level, 1));
+      transition: transform 80ms linear, filter .2s ease;
+    }
+    .active .orb-ring { animation: breathe 1.7s ease-in-out infinite; }
+    .processing .orb { filter: saturate(.5); animation: pulse 1s ease-in-out infinite; }
+    .playing .orb { animation: speak .55s ease-in-out infinite alternate; }
+    @keyframes breathe { 50% { transform: scale(1.07); opacity: .45; } }
+    @keyframes pulse { 50% { transform: scale(.92); } }
+    @keyframes speak { to { transform: scale(1.09); } }
+    .status {
+      min-height: 30px;
+      font-size: 18px;
+      font-weight: 650;
+    }
+    .hint {
+      min-height: 44px;
+      color: #6b7280;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 14px;
+      padding: 15px 20px;
+      font-size: 16px;
+      font-weight: 650;
+      cursor: pointer;
+      color: white;
+      background: #2563eb;
+      transition: transform .15s ease, opacity .15s ease, background .15s ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+    button.stop { background: #dc2626; }
+    .error { color: #b91c1c; }
+
+    /* Product shell: desktop workspace, compact mobile conversation view. */
+    body {
+      display: block;
+      color: #172033;
+      background: #f4f7fb;
+    }
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+    }
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      padding: 28px 20px;
+      background: #101a2d;
+      color: #dbe7ff;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 750; font-size: 17px; }
+    .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: #3b82f6; color: #fff; font-size: 15px; }
+    .nav { display: grid; gap: 6px; margin-top: 46px; }
+    .nav-item { padding: 11px 12px; border-radius: 9px; color: #aebdd7; font-size: 14px; }
+    .nav-item.active { color: #fff; background: #213352; }
+    .sidebar-footer { margin-top: auto; padding-top: 24px; border-top: 1px solid #273753; }
+    .profile { display: flex; align-items: center; gap: 10px; color: #c3d0e6; font-size: 13px; }
+    .avatar { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: #dbeafe; color: #1d4ed8; font-weight: 700; }
+    .workspace { min-width: 0; padding: 28px 40px 40px; }
+    .topbar { max-width: 1100px; margin: 0 auto 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .eyebrow { color: #66809e; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .page-title { margin: 5px 0 0; font-size: 25px; letter-spacing: 0; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .ghost-btn, .login-btn { width: auto; padding: 9px 13px; border: 1px solid #d8e1ed; border-radius: 9px; background: #fff; color: #30445e; font-size: 13px; }
+    .login-btn { border-color: #b9d3ff; color: #1d4ed8; background: #eff6ff; }
+    .workspace-grid { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 20px; }
+    main#card { width: auto; min-height: 610px; padding: 34px 42px 28px; border: 1px solid #dfe7f1; border-radius: 16px; background: #fff; box-shadow: 0 16px 45px rgba(23, 39, 66, .07); text-align: left; align-items: stretch; }
+    .main-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+    .main-head .title { font-size: 22px; }
+    .main-head .subtitle { max-width: 430px; line-height: 1.55; }
+    .mode-badge { white-space: nowrap; padding: 7px 10px; border-radius: 7px; background: #eef6ff; color: #2563eb; font-size: 12px; font-weight: 700; }
+    .conversation-stage { display: grid; justify-items: center; padding: 30px 0 22px; text-align: center; }
+    .orb-wrap { width: 250px; height: 250px; }
+    .orb { background: linear-gradient(145deg, #1d4ed8, #60a5fa); }
+    .status { margin-top: 4px; font-size: 20px; }
+    .hint { max-width: 420px; margin: 8px auto 0; }
+    .direction { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 auto 20px; color: #667991; font-size: 13px; }
+    .language-pill { padding: 7px 12px; border: 1px solid #d9e3ef; border-radius: 8px; background: #f8fafc; color: #263b57; font-weight: 650; }
+    .arrow { color: #7391b5; font-size: 16px; }
+    #toggle { width: 100%; max-width: 420px; align-self: center; border-radius: 10px; background: #2563eb; }
+    #toggle.stop { background: #dc2626; }
+    .trust-note { margin: 16px 0 0; color: #7a8ba1; font-size: 12px; text-align: center; }
+    .side-panel { display: grid; align-content: start; gap: 14px; }
+    .info-card { padding: 18px; border: 1px solid #dfe7f1; border-radius: 14px; background: #fff; }
+    .info-card h2 { margin: 0 0 14px; font-size: 14px; }
+    .info-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #edf1f6; color: #708198; font-size: 12px; }
+    .info-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .info-row strong { color: #2c405b; font-weight: 650; text-align: right; }
+    .login-card { background: #eff6ff; border-color: #cfe2ff; }
+    .login-card p { margin: 0 0 14px; color: #56708f; font-size: 12px; line-height: 1.6; }
+    .login-card button { background: #fff; color: #1d4ed8; border: 1px solid #b9d3ff; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 10; display: none; place-items: center; padding: 20px; background: rgba(15, 27, 47, .42); }
+    .modal-backdrop.open { display: grid; }
+    .login-modal { width: min(390px, 100%); padding: 26px; border-radius: 15px; background: #fff; box-shadow: 0 24px 80px rgba(15, 27, 47, .2); }
+    .modal-head { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+    .login-modal h2 { margin: 0; font-size: 19px; }
+    .login-modal p { margin: 8px 0 20px; color: #708198; font-size: 13px; line-height: 1.55; }
+    .close-modal { width: auto; padding: 0 4px; color: #8292a8; background: transparent; font-size: 22px; line-height: 1; }
+    .phone-field { display: grid; gap: 7px; margin-bottom: 12px; color: #4d6079; font-size: 12px; font-weight: 650; }
+    .phone-field input { width: 100%; padding: 12px; border: 1px solid #d7e1ed; border-radius: 8px; outline: none; font: inherit; }
+    .phone-field input:focus { border-color: #5793f4; box-shadow: 0 0 0 3px #dbeafe; }
+    .modal-submit { margin-top: 5px; }
+    .wheel-backdrop { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(31, 48, 67, .14); backdrop-filter: blur(6px); }
+    .wheel-backdrop.open { display: flex; }
+    .wheel-sheet { width: min(380px, calc(100vw - 40px)); padding: 14px 16px 18px; border: 1px solid rgba(188, 174, 207, .28); border-radius: 20px; background: rgba(252, 254, 255, .92); box-shadow: 0 22px 65px rgba(81, 105, 131, .18); backdrop-filter: blur(24px) saturate(1.12); }
+    .wheel-head { display: flex; align-items: center; justify-content: space-between; height: 42px; }
+    .wheel-title { color: #38576d; font-size: 16px; font-weight: 700; }
+    .wheel-action { width: auto; min-width: 54px; padding: 8px 10px; border-radius: 10px; color: #527287; background: transparent; font-size: 15px; }
+    .wheel-action.confirm { color: #c76096; }
+    .wheel-viewport { position: relative; height: 238px; margin-top: 4px; overflow: hidden; mask-image: linear-gradient(to bottom, transparent, #000 27%, #000 73%, transparent); }
+    .wheel-highlight { position: absolute; top: 50%; left: 0; right: 0; height: 48px; transform: translateY(-50%); border: 1px solid rgba(218, 127, 177, .18); border-radius: 13px; background: linear-gradient(100deg, rgba(117, 203, 191, .1), rgba(241, 154, 193, .12), rgba(239, 178, 143, .1)); pointer-events: none; }
+    .wheel-list { height: 100%; margin: 0; padding: 95px 0; overflow-y: auto; list-style: none; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+    .wheel-list::-webkit-scrollbar { display: none; }
+    .wheel-option { height: 48px; display: grid; place-items: center; scroll-snap-align: center; color: #7890a5; font-size: 17px; font-weight: 550; cursor: pointer; transition: color .15s ease, transform .15s ease; }
+    .wheel-option.selected { color: #294e64; font-size: 19px; font-weight: 700; }
+    @media (max-width: 840px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .workspace { padding: 20px 18px 28px; }
+      .workspace-grid { grid-template-columns: 1fr; }
+      .side-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .topbar { align-items: flex-start; margin-bottom: 16px; }
+      .page-title { font-size: 21px; }
+      .top-actions .ghost-btn { display: none; }
+      .workspace-grid { display: block; }
+      main#card { min-height: calc(100vh - 118px); padding: 24px 18px 22px; border-radius: 14px; }
+      .main-head { display: block; }
+      .mode-badge { display: inline-block; margin-top: 14px; }
+      .conversation-stage { padding-top: 22px; }
+      .orb-wrap { width: 210px; height: 210px; }
+      .orb { width: 124px; height: 124px; }
+      .direction { margin-top: 2px; }
+      .side-panel { display: none; }
+      .trust-note { margin-top: 13px; }
+    }
+
+    /* Light soundscape direction: keep the voice action as the only focal point. */
+    body {
+      background: #f8fbff url('/static/assets/voice-wave-light.png') center / cover fixed no-repeat;
+    }
+    .language-nav {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      z-index: 5;
+      width: min(520px, calc(100vw - 32px));
+      height: 54px;
+      padding: 6px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+      align-items: center;
+      gap: 6px;
+      transform: translateX(-50%);
+      border: 1px solid rgba(188, 174, 207, .28);
+      border-radius: 18px;
+      background: rgba(250, 253, 255, .46);
+      box-shadow: 0 12px 34px rgba(102, 139, 174, .08), 0 4px 20px rgba(224, 137, 181, .06);
+      backdrop-filter: blur(20px) saturate(1.12);
+    }
+    .language-control {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 40px;
+      padding: 0 11px;
+      border: 1px solid transparent;
+      border-radius: 13px;
+      color: #7a91a8;
+      background: rgba(255, 255, 255, .28);
+      font-size: 12px;
+      transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+      position: relative;
+    }
+    .language-control > span { display: none; }
+    .language-control::after {
+      content: '⌄';
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      color: #7890a5;
+      font-size: 14px;
+      line-height: 1;
+      pointer-events: none;
+      transform: translateY(-58%);
+    }
+    .language-control:focus-within {
+      border-color: rgba(220, 131, 177, .3);
+      background: rgba(255, 255, 255, .56);
+      box-shadow: 0 0 0 3px rgba(116, 202, 192, .09);
+    }
+    .language-control select {
+      min-width: 0;
+      flex: 1;
+      border: 0;
+      outline: 0;
+      appearance: none;
+      padding: 0 26px;
+      color: #3f5d72;
+      background: transparent;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 650;
+      text-align: center;
+      text-align-last: center;
+      cursor: pointer;
+    }
+    .language-control select option {
+      color: #304b61;
+      background: #fff;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.6;
+    }
+    .language-control select {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      min-height: 0;
+      padding: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .language-trigger {
+      width: 100%;
+      height: 40px;
+      padding: 0 24px 0 8px;
+      display: block;
+      overflow: hidden;
+      border-radius: 10px;
+      color: #3f5d72;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 650;
+      line-height: 40px;
+      text-align: center;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .language-trigger:hover { transform: none; }
+    .swap-language {
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(133, 162, 187, .22);
+      border-radius: 12px;
+      color: #64829a;
+      background: rgba(255, 255, 255, .5);
+      box-shadow: 0 4px 12px rgba(79, 112, 140, .06), inset 0 1px 0 rgba(255, 255, 255, .72);
+      font-size: 17px;
+      line-height: 1;
+      transition: color .18s ease, border-color .18s ease, background .18s ease, transform .18s ease;
+    }
+    .swap-language:hover {
+      color: #c26794;
+      border-color: rgba(210, 119, 165, .26);
+      background: rgba(255, 255, 255, .76);
+      transform: translateY(-1px);
+    }
+    .swap-language:active { transform: translateY(0) scale(.96); }
+    .mode-controls {
+      position: fixed;
+      top: 82px;
+      left: 50%;
+      z-index: 5;
+      width: min(520px, calc(100vw - 32px));
+      min-height: 42px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      transform: translateX(-50%);
+      border: 1px solid rgba(188, 174, 207, .22);
+      border-radius: 13px;
+      color: #607c91;
+      background: rgba(250, 253, 255, .42);
+      box-shadow: 0 8px 24px rgba(102, 139, 174, .06);
+      backdrop-filter: blur(18px) saturate(1.1);
+      font-size: 12px;
+    }
+    .mode-toggle { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; color: #46667f; font-weight: 700; }
+    .mode-toggle input { width: 16px; height: 16px; margin: 0; accent-color: #c76096; }
+    .voice-language-control { display: inline-flex; align-items: center; gap: 6px; }
+    .voice-language-control[hidden] { display: none; }
+    #voiceLanguage { padding: 5px 24px 5px 8px; border: 1px solid rgba(133, 162, 187, .25); border-radius: 8px; color: #3f5d72; background: rgba(255, 255, 255, .62); font: inherit; font-weight: 650; }
+    .mode-description { color: #8198aa; }
+    .settings-button {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 6;
+      width: auto;
+      min-height: 38px;
+      padding: 8px 12px;
+      border: 1px solid rgba(133, 162, 187, .25);
+      border-radius: 10px;
+      color: #527287;
+      background: rgba(255, 255, 255, .58);
+      box-shadow: 0 8px 24px rgba(79, 112, 140, .08);
+      font-size: 13px;
+    }
+    .settings-button:hover { transform: translateY(-1px); }
+
+    /* 纯语音模式：隐藏可点击控件，保留状态展示。 */
+    body.voice-only .language-trigger,
+    body.voice-only .swap-language,
+    body.voice-only .mode-toggle input,
+    body.voice-only .voice-language-control select,
+    body.voice-only .settings-button,
+    body.voice-only #toggle {
+      pointer-events: none;
+    }
+    body.voice-only .language-control::after { display: none; }
+    body.voice-only .swap-language,
+    body.voice-only .settings-button { display: none; }
+    body.voice-only .mode-controls {
+      pointer-events: none;
+      justify-content: center;
+    }
+    body.voice-only .mode-toggle input {
+      position: absolute;
+      opacity: 0;
+    }
+    body.voice-only #toggle {
+      cursor: default;
+    }
+    body.voice-only .voice-command-hint {
+      position: fixed;
+      left: 50%;
+      bottom: max(118px, calc(env(safe-area-inset-bottom) + 96px));
+      z-index: 4;
+      width: min(560px, calc(100vw - 48px));
+      transform: translateX(-50%);
+      text-align: center;
+      color: rgba(91, 116, 137, .72);
+      font-size: 12px;
+      line-height: 1.6;
+      pointer-events: none;
+    }
+    .settings-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(31, 48, 67, .28);
+      backdrop-filter: blur(8px);
+    }
+    .settings-backdrop.open { display: flex; }
+    .settings-sheet {
+      width: min(570px, 100%);
+      max-height: min(720px, calc(100vh - 40px));
+      overflow: auto;
+      padding: 26px;
+      border: 1px solid rgba(188, 174, 207, .3);
+      border-radius: 18px;
+      background: rgba(252, 254, 255, .97);
+      box-shadow: 0 24px 80px rgba(31, 48, 67, .2);
+    }
+    .settings-head { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+    .settings-head h2 { margin: 0; color: #294e64; font-size: 20px; }
+    .settings-close { width: auto; padding: 0 4px; color: #8292a8; background: transparent; font-size: 22px; line-height: 1; }
+    .settings-intro { margin: 8px 0 20px; color: #70889b; font-size: 13px; line-height: 1.6; }
+    .settings-form { display: grid; gap: 12px; }
+    .settings-field { display: grid; gap: 6px; color: #4d687c; font-size: 12px; font-weight: 700; }
+    .settings-field input { width: 100%; padding: 11px 12px; border: 1px solid #d5e0ea; border-radius: 8px; outline: 0; color: #294e64; background: #fff; font: inherit; font-weight: 500; }
+    .settings-field input:focus { border-color: #71b5b1; box-shadow: 0 0 0 3px rgba(113, 181, 177, .14); }
+    .settings-divider { margin: 4px 0 0; padding-top: 14px; border-top: 1px solid #e8eef3; color: #7890a5; font-size: 12px; font-weight: 700; }
+    .settings-status { min-height: 20px; color: #68859a; font-size: 12px; line-height: 1.5; }
+    .settings-status.error { color: #b94b68; }
+    .settings-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+    .settings-actions button { width: auto; padding: 10px 14px; border-radius: 9px; font-size: 13px; }
+    .settings-cancel { color: #527287; background: #eef4f7; }
+    .settings-clear { margin-right: auto; color: #b94b68; background: #fff1f3; }
+    .settings-save { color: #fff; background: #4faaa3; }
+    .app-shell { display: block; min-height: 100vh; }
+    .sidebar, .side-panel { display: none; }
+    .workspace { min-height: 100vh; padding: 24px 30px 36px; }
+    .topbar { max-width: 980px; margin-bottom: 0; }
+    .eyebrow { color: #7591b1; }
+    .page-title { display: none; }
+    .top-actions .ghost-btn { display: none; }
+    .login-btn { background: rgba(255, 255, 255, .65); border-color: rgba(150, 177, 216, .48); color: #48698f; }
+    .workspace-grid { display: block; max-width: 820px; }
+    main#card { min-height: calc(100vh - 106px); padding: 74px 44px 40px; border: 0; border-radius: 0; background: transparent; box-shadow: none; align-items: center; }
+    .main-head { display: grid; justify-items: center; text-align: center; }
+    .main-head .title { font-size: 30px; color: #1e3856; }
+    .main-head .subtitle { color: #6c86a4; }
+    .mode-badge.translating { background: #eef6ff; color: #2563eb; }
+    .mode-badge.assistant { background: #f0fdf4; color: #15803d; border-color: rgba(134, 239, 172, .55); }
+    body.voice-only .mode-badge {
+      position: absolute;
+      top: calc(50% + 152px);
+      left: 50%;
+      transform: translateX(-50%);
+      margin: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .conversation-stage { position: fixed; inset: 0; width: 100%; padding: 0; pointer-events: none; }
+    .conversation-stage .orb-wrap {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+    }
+    .voice-wave {
+      position: absolute;
+      top: 50%;
+      width: min(25vw, 320px);
+      height: 150px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: clamp(4px, .7vw, 10px);
+      opacity: .18;
+      transform: translateY(-50%);
+      transition: opacity .3s ease;
+    }
+    .voice-wave.left { right: calc(50% + 205px); }
+    .voice-wave.right { left: calc(50% + 205px); }
+    .voice-wave span {
+      width: clamp(2px, .28vw, 4px);
+      height: var(--bar-height);
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(107, 164, 235, .18), rgba(120, 139, 229, .78), rgba(93, 203, 195, .2));
+      box-shadow: 0 0 12px rgba(112, 158, 225, .24);
+      transform: scaleY(calc(.28 + var(--voice-level, 0) * 1.55));
+      transition: transform 70ms linear;
+    }
+    .active .voice-wave { opacity: .78; }
+    .direction { color: #7088a5; }
+    .language-pill { border-color: rgba(169, 195, 226, .65); background: rgba(255, 255, 255, .58); color: #426488; }
+    .orb-wrap { width: 300px; height: 300px; }
+    .orb-ring { inset: 0; border-color: rgba(117, 163, 220, .32); box-shadow: 0 0 55px rgba(136, 181, 238, .22); }
+    .orb { width: 164px; height: 164px; background: linear-gradient(145deg, #79d3c6 0%, #f19ac1 46%, #efb28f 76%, #89cbd2 100%); box-shadow: 0 20px 60px rgba(185, 125, 174, .24), inset 0 2px 14px rgba(255, 255, 255, .65); }
+    .active .orb-ring { border-color: rgba(86, 155, 220, .52); }
+    .status { position: absolute; top: calc(50% + 190px); margin: 0; color: #294a6c; }
+    .hint { position: absolute; top: calc(50% + 228px); margin: 0; color: #7890ad; }
+    .latest-exchange {
+      position: fixed;
+      left: 50%;
+      bottom: max(42px, env(safe-area-inset-bottom));
+      width: min(560px, calc(100vw - 48px));
+      margin: 0;
+      text-align: center;
+      opacity: 0;
+      transform: translate(-50%, 6px);
+      transition: opacity .25s ease, transform .25s ease;
+      pointer-events: none;
+    }
+    .latest-exchange.has-text { opacity: 1; transform: translate(-50%, 0); }
+    .latest-translation, .latest-original {
+      margin: 0;
+      overflow: hidden;
+      letter-spacing: 0;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+    }
+    .latest-translation {
+      color: rgba(30, 56, 86, .94);
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.42;
+      -webkit-line-clamp: 3;
+    }
+    .latest-original {
+      margin-top: 8px;
+      color: rgba(91, 116, 137, .58);
+      font-size: 13px;
+      font-weight: 450;
+      line-height: 1.5;
+      -webkit-line-clamp: 2;
+    }
+    #toggle {
+      position: absolute;
+      z-index: 2;
+      isolation: isolate;
+      width: 164px;
+      height: 164px;
+      padding: 16px;
+      border: 0;
+      border-radius:
+        var(--blob-1, 50%) var(--blob-2, 50%) var(--blob-3, 50%) var(--blob-4, 50%) /
+        var(--blob-5, 50%) var(--blob-6, 50%) var(--blob-7, 50%) var(--blob-8, 50%);
+      color: white;
+      background: linear-gradient(145deg, #79d3c6 0%, #f19ac1 46%, #efb28f 76%, #89cbd2 100%);
+      box-shadow: 0 20px 60px rgba(185, 125, 174, .24), inset 0 2px 14px rgba(255, 255, 255, .65);
+      font-size: 18px;
+      transform: rotate(var(--blob-rotate, 0deg)) scale(var(--blob-scale, 1));
+      transition: border-radius 80ms linear, transform 80ms linear, box-shadow .2s ease, background .2s ease;
+    }
+    #toggle::before {
+      content: '';
+      position: absolute;
+      inset: -10px;
+      z-index: -1;
+      border: 1px solid rgba(218, 127, 177, .45);
+      border-radius: inherit;
+      background: rgba(230, 137, 186, .1);
+      opacity: .18;
+      transform: scale(var(--blob-halo-scale, 1));
+      transition: border-radius 80ms linear, transform 80ms linear, opacity .2s ease;
+    }
+    .active #toggle::before { opacity: .72; }
+    #toggle:hover { box-shadow: 0 15px 34px rgba(113, 151, 220, .36); }
+    #toggle.stop {
+      background: linear-gradient(145deg, #58bcae 0%, #d978aa 48%, #e99c7d 78%, #69b7bf 100%);
+      box-shadow: 0 18px 54px rgba(170, 91, 144, .27), inset 0 2px 14px rgba(255, 255, 255, .5);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #toggle, #toggle::before { transition-duration: 0ms; }
+    }
+    .trust-note { color: #8ba0ba; }
+    @media (max-width: 560px) {
+      body {
+        min-height: 100dvh;
+        background-attachment: scroll;
+        background-position: center;
+        background-size: auto 82%;
+      }
+      .language-nav {
+        top: max(12px, env(safe-area-inset-top));
+        width: calc(100vw - 20px);
+        height: 62px;
+        padding: 6px;
+        grid-template-columns: minmax(0, 1fr) 42px minmax(0, 1fr);
+        gap: 5px;
+      }
+      .mode-controls { top: 82px; width: calc(100vw - 20px); gap: 8px; padding-inline: 8px; }
+      .mode-description { display: none; }
+      .settings-button { top: 148px; right: 14px; }
+      .settings-sheet { padding: 22px 18px; border-radius: 18px 18px 0 0; align-self: end; max-height: calc(100vh - 120px); }
+      .language-control span { display: none; }
+      .language-control {
+        height: 48px;
+        padding: 0 4px;
+        background: rgba(255, 255, 255, .42);
+      }
+      .language-control::after { right: 8px; font-size: 13px; }
+      .language-control select {
+        width: 100%;
+        min-height: 48px;
+        padding: 0 20px 0 6px;
+        font-size: 16px;
+        line-height: 48px;
+      }
+      .language-control select option { font-size: 17px; }
+      .language-control select {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        min-height: 0;
+        padding: 0;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .language-trigger {
+        width: 100%;
+        height: 48px;
+        padding: 0 20px 0 6px;
+        display: block;
+        overflow: hidden;
+        border-radius: 10px;
+        color: #3f5d72;
+        background: transparent;
+        font-size: 16px;
+        font-weight: 650;
+        line-height: 48px;
+        text-align: center;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .language-trigger:hover { transform: none; }
+      .wheel-backdrop { align-items: end; padding: 0; }
+      .wheel-sheet {
+        width: 100%;
+        padding-bottom: max(18px, env(safe-area-inset-bottom));
+        border-radius: 22px 22px 0 0;
+        box-shadow: 0 -18px 48px rgba(81, 105, 131, .15);
+      }
+      .swap-language { width: 40px; height: 40px; }
+      .workspace { padding: 18px 16px 24px; }
+      .topbar { margin-bottom: 0; }
+      main#card { min-height: calc(100vh - 76px); padding: 66px 12px 28px; }
+      .main-head .title { font-size: 26px; }
+      .status { top: calc(50% + 160px); }
+      .hint { top: calc(50% + 198px); }
+      .orb-wrap { width: 250px; height: 250px; }
+      .orb { width: 142px; height: 142px; }
+      #toggle { width: 142px; height: 142px; font-size: 16px; }
+      .voice-wave { width: 48px; gap: 2px; }
+      .voice-wave.left { left: 4px; right: auto; }
+      .voice-wave.right { right: 4px; left: auto; }
+      .voice-wave span:nth-child(even) { display: none; }
+      .latest-exchange {
+        bottom: max(24px, env(safe-area-inset-bottom));
+        width: calc(100vw - 42px);
+      }
+      .latest-translation { font-size: 20px; }
+      .latest-original { font-size: 12px; }
+    }
+    @media (max-width: 380px) {
+      body { background-size: auto 78%; }
+      .language-nav { width: calc(100vw - 12px); }
+      .language-control select { padding-left: 3px; padding-right: 17px; font-size: 15px; }
+      .language-control::after { right: 6px; }
+      .orb-wrap { width: 220px; height: 220px; }
+      .orb { width: 128px; height: 128px; }
+      #toggle { width: 128px; height: 128px; font-size: 15px; }
+      .status { top: calc(50% + 145px); font-size: 18px; }
+      .hint { top: calc(50% + 181px); width: calc(100vw - 40px); }
+    }
+  </style>
+</head>
+<body>
+  <nav class="language-nav" aria-label="会话语言">
+    <label class="language-control"><span>语言一</span><select id="sourceLanguage" aria-label="语言一">
+      <option value="mandarin">普通话</option><option value="cantonese">粤语</option><option value="english">英语</option><option value="japanese">日语</option><option value="korean">韩语</option><option value="french">法语</option><option value="german">德语</option><option value="spanish">西班牙语</option><option value="portuguese">葡萄牙语</option><option value="italian">意大利语</option><option value="russian">俄语</option><option value="arabic">阿拉伯语</option><option value="hindi">印地语</option><option value="thai">泰语</option><option value="vietnamese">越南语</option><option value="indonesian">印度尼西亚语</option><option value="malay">马来语</option>
+    </select><button class="language-trigger" type="button" data-language-select="sourceLanguage" aria-label="选择语言一">普通话</button></label>
+    <button class="swap-language" id="swapLanguage" type="button" aria-label="交换语言" title="交换语言">⇄</button>
+    <label class="language-control"><span>语言二</span><select id="targetLanguage" aria-label="语言二">
+      <option value="cantonese">粤语</option><option value="mandarin">普通话</option><option value="english">英语</option><option value="japanese">日语</option><option value="korean">韩语</option><option value="french">法语</option><option value="german">德语</option><option value="spanish">西班牙语</option><option value="portuguese">葡萄牙语</option><option value="italian">意大利语</option><option value="russian">俄语</option><option value="arabic">阿拉伯语</option><option value="hindi">印地语</option><option value="thai">泰语</option><option value="vietnamese">越南语</option><option value="indonesian">印度尼西亚语</option><option value="malay">马来语</option>
+    </select><button class="language-trigger" type="button" data-language-select="targetLanguage" aria-label="选择语言二">粤语</button></label>
+  </nav>
+  <section class="mode-controls" aria-label="传译模式">
+    <label class="mode-toggle"><input id="oneWayMode" type="checkbox" /> <span>单向传译</span></label>
+    <label class="voice-language-control" id="voiceLanguageControl">播报语言
+      <select id="voiceLanguage" aria-label="单向模式播报语言"></select>
+    </label>
+    <span class="mode-description" id="modeDescription">两种语言都播放</span>
+  </section>
+  <button class="settings-button" id="openSettings" type="button" aria-label="打开个人设置" title="个人设置">⚙ 设置</button>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">译</span><span>声桥 Translate</span></div>
+      <nav class="nav" aria-label="主导航">
+        <div class="nav-item active">实时翻译</div>
+        <div class="nav-item">会话记录</div>
+        <div class="nav-item">设备接入</div>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="profile"><span class="avatar">试</span><span>免费试用中</span></div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <div class="workspace-grid">
+        <main id="card">
+          <section class="conversation-stage">
+      <div class="voice-wave left" aria-hidden="true">
+        <span style="--bar-height:32px"></span><span style="--bar-height:56px"></span><span style="--bar-height:86px"></span><span style="--bar-height:118px"></span><span style="--bar-height:72px"></span><span style="--bar-height:138px"></span><span style="--bar-height:92px"></span><span style="--bar-height:60px"></span><span style="--bar-height:106px"></span><span style="--bar-height:48px"></span><span style="--bar-height:78px"></span><span style="--bar-height:36px"></span>
+      </div>
+      <div class="orb-wrap">
+        <div class="orb-ring"></div>
+        <div class="orb"></div>
+        <button id="toggle" aria-label="开始同声翻译">开始对话</button>
+      </div>
+      <div class="voice-wave right" aria-hidden="true">
+        <span style="--bar-height:36px"></span><span style="--bar-height:78px"></span><span style="--bar-height:48px"></span><span style="--bar-height:106px"></span><span style="--bar-height:60px"></span><span style="--bar-height:92px"></span><span style="--bar-height:138px"></span><span style="--bar-height:72px"></span><span style="--bar-height:118px"></span><span style="--bar-height:86px"></span><span style="--bar-height:56px"></span><span style="--bar-height:32px"></span>
+      </div>
+      <div id="modeBadge" class="mode-badge assistant">AI 助手</div>
+      <div id="status" class="status">正在启动</div>
+      <div id="hint" class="hint">请允许麦克风权限</div>
+      <div id="latestExchange" class="latest-exchange" aria-live="polite">
+        <p id="latestTranslation" class="latest-translation"></p>
+        <p id="latestOriginal" class="latest-original"></p>
+      </div>
+      <p id="voiceCommandHint" class="voice-command-hint" hidden></p>
+    </section>
+        </main>
+
+        <aside class="side-panel">
+          <section class="info-card"><h2>当前会话</h2><div class="info-row"><span>输入方式</span><strong>浏览器麦克风</strong></div><div class="info-row"><span>输出方式</span><strong>本机扬声器 / 耳机</strong></div><div class="info-row"><span>工作方式</span><strong>轮流说话</strong></div></section>
+          <section class="info-card login-card"><h2>保存你的翻译记录</h2><p>登录后可以保留会话记录，并在后续接入更多设备。现在也可以直接免费使用。</p><button id="loginSide" type="button">手机号登录</button></section>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <div class="wheel-backdrop" id="languageWheel" aria-hidden="true">
+    <section class="wheel-sheet" role="dialog" aria-modal="true" aria-labelledby="wheelTitle">
+      <header class="wheel-head">
+        <button class="wheel-action" id="cancelWheel" type="button">取消</button>
+        <div class="wheel-title" id="wheelTitle">选择语言</div>
+        <button class="wheel-action confirm" id="confirmWheel" type="button">完成</button>
+      </header>
+      <div class="wheel-viewport">
+        <div class="wheel-highlight" aria-hidden="true"></div>
+        <ul class="wheel-list" id="wheelList" role="listbox" aria-label="语言列表"></ul>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="login-modal">
+      <div class="modal-head"><h2 id="loginTitle">手机号登录</h2><button class="close-modal" id="closeLogin" type="button" aria-label="关闭">×</button></div>
+      <p>登录后可保存会话记录。没有账号也没关系，关闭后即可继续免费使用。</p>
+      <label class="phone-field">手机号<input id="phoneInput" type="tel" inputmode="numeric" placeholder="请输入手机号" maxlength="11" /></label>
+      <button class="modal-submit" id="submitLogin" type="button">获取验证码</button>
+    </div>
+  </div>
+
+  <div class="settings-backdrop" id="settingsBackdrop" aria-hidden="true">
+    <section class="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <header class="settings-head">
+        <h2 id="settingsTitle">个人设置</h2>
+        <button class="settings-close" id="closeSettings" type="button" aria-label="关闭个人设置">×</button>
+      </header>
+        <p class="settings-intro">配置后，单向传译的非播报方向会发送到企业微信。设置会保存在本机 <code>wechat-settings.local.json</code>，服务重启后仍有效。</p>
+      <form class="settings-form" id="settingsForm">
+        <label class="settings-field">企业微信机器人 Webhook
+          <input id="settingsWebhook" type="url" autocomplete="off" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..." />
+        </label>
+        <div class="settings-divider">企业微信自建应用（可选，直接发给指定成员）</div>
+        <label class="settings-field">企业 ID
+          <input id="settingsCorpId" type="text" autocomplete="off" />
+        </label>
+        <label class="settings-field">AgentId
+          <input id="settingsAgentId" type="text" inputmode="numeric" autocomplete="off" />
+        </label>
+        <label class="settings-field">应用 Secret
+          <input id="settingsSecret" type="password" autocomplete="new-password" placeholder="已配置时留空表示保持原值" />
+        </label>
+        <label class="settings-field">接收成员 userid
+          <input id="settingsToUser" type="text" autocomplete="off" placeholder="例如 zhangsan" />
+        </label>
+        <label class="settings-field">企业微信 API 地址
+          <input id="settingsApiBase" type="url" autocomplete="off" value="https://qyapi.weixin.qq.com" />
+        </label>
+        <div class="settings-status" id="settingsStatus" aria-live="polite"></div>
+        <div class="settings-actions">
+          <button class="settings-clear" id="clearSettings" type="button">清空配置</button>
+          <button class="settings-cancel" id="cancelSettings" type="button">取消</button>
+          <button class="settings-save" type="submit">保存设置</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    const card = document.querySelector('#card');
+    const statusEl = document.querySelector('#status');
+    const hintEl = document.querySelector('#hint');
+    const latestExchangeEl = document.querySelector('#latestExchange');
+    const latestOriginalEl = document.querySelector('#latestOriginal');
+    const latestTranslationEl = document.querySelector('#latestTranslation');
+    const toggleBtn = document.querySelector('#toggle');
+    const sourceLanguage = document.querySelector('#sourceLanguage');
+    const targetLanguage = document.querySelector('#targetLanguage');
+    const swapLanguage = document.querySelector('#swapLanguage');
+    const oneWayMode = document.querySelector('#oneWayMode');
+    const voiceLanguageControl = document.querySelector('#voiceLanguageControl');
+    const voiceLanguage = document.querySelector('#voiceLanguage');
+    const modeDescription = document.querySelector('#modeDescription');
+    const languageTriggers = Array.from(document.querySelectorAll('.language-trigger'));
+    const languageWheel = document.querySelector('#languageWheel');
+    const wheelList = document.querySelector('#wheelList');
+    const wheelTitle = document.querySelector('#wheelTitle');
+    const cancelWheel = document.querySelector('#cancelWheel');
+    const confirmWheel = document.querySelector('#confirmWheel');
+    const orb = document.querySelector('.orb');
+    const loginModal = document.querySelector('#loginModal');
+    const loginButtons = [document.querySelector('#loginSide')];
+    const closeLogin = document.querySelector('#closeLogin');
+    const submitLogin = document.querySelector('#submitLogin');
+    const openSettings = document.querySelector('#openSettings');
+    const settingsBackdrop = document.querySelector('#settingsBackdrop');
+    const closeSettings = document.querySelector('#closeSettings');
+    const cancelSettings = document.querySelector('#cancelSettings');
+    const clearSettings = document.querySelector('#clearSettings');
+    const settingsForm = document.querySelector('#settingsForm');
+    const settingsStatus = document.querySelector('#settingsStatus');
+    const settingsWebhook = document.querySelector('#settingsWebhook');
+    const settingsCorpId = document.querySelector('#settingsCorpId');
+    const settingsAgentId = document.querySelector('#settingsAgentId');
+    const settingsSecret = document.querySelector('#settingsSecret');
+    const settingsToUser = document.querySelector('#settingsToUser');
+    const settingsApiBase = document.querySelector('#settingsApiBase');
+    const voiceCommandHint = document.querySelector('#voiceCommandHint');
+    const modeBadge = document.querySelector('#modeBadge');
+
+    const urlParams = new URLSearchParams(location.search);
+    const VOICE_ONLY = urlParams.get('manual') !== '1';
+    const SETUP_MODE = urlParams.get('setup') === '1';
+    const SESSION_STORAGE_KEY = 'voice-demo-session-v1';
+
+    const state = {
+      appMode: 'assistant',
+      assistantHistory: [],
+      assistantPreview: null,
+      assistantPrefetch: null,
+      previewInFlight: false,
+      prefetchInFlight: false,
+      previewRequestId: 0,
+      lastPreviewAt: 0,
+      lastPreviewTranscript: '',
+      previousPreviewTranscript: '',
+      running: false,
+      busy: false,
+      speaking: false,
+      stream: null,
+      audioContext: null,
+      source: null,
+      processor: null,
+      silentGain: null,
+      preRoll: [],
+      utterance: [],
+      recording: false,
+      voiceStartedAt: 0,
+      lastVoiceAt: 0,
+      currentAudio: null,
+      cooldownUntil: 0,
+    };
+
+    // 可按现场噪声微调。
+    const TARGET_SAMPLE_RATE = 16000;
+    const RMS_THRESHOLD = 0.035;
+    const SILENCE_TO_END_MS = 550;
+    const MIN_UTTERANCE_MS = 400;
+    const MAX_UTTERANCE_MS = 15000;
+    const PRE_ROLL_MS = 300;
+    const PLAYBACK_COOLDOWN_MS = 250;
+    const PREVIEW_INTERVAL_MS = 900;
+    const MIN_PREVIEW_MS = 700;
+    let activeWheelSelect = null;
+    let pendingWheelValue = null;
+    let wheelScrollTimer = null;
+
+    function resetAssistantPipeline() {
+      state.assistantPreview = null;
+      state.assistantPrefetch = null;
+      state.previewInFlight = false;
+      state.prefetchInFlight = false;
+      state.previewRequestId += 1;
+      state.lastPreviewAt = 0;
+      state.lastPreviewTranscript = '';
+      state.previousPreviewTranscript = '';
+    }
+
+    function applyPreviewHints(hints, { optimistic = false } = {}) {
+      if (!hints || typeof hints !== 'object') return;
+      if (hints.command && optimistic) {
+        void handleVoiceCommand(hints.command);
+        return;
+      }
+      if (!optimistic || hints.confidence !== 'high') return;
+      applyAssistantActions(hints.actions);
+      if (hints.intent === 'enter_translation' || hints.actions?.mode === 'translating') {
+        setAppMode('translating');
+        void warmConnection();
+      }
+      if (hints.intent === 'exit_translation' || hints.actions?.mode === 'assistant') {
+        setAppMode('assistant');
+      }
+    }
+
+    function buildUtteranceWav() {
+      if (!state.audioContext || !state.utterance.length) return null;
+      const samples = mergeChunks(state.utterance);
+      const resampled = resampleToTargetRate(samples, state.audioContext.sampleRate);
+      return floatTo16BitWav(resampled, TARGET_SAMPLE_RATE);
+    }
+
+    function shouldPrefetchAssistantPlan(transcript) {
+      const text = (transcript || '').trim();
+      if (text.length < 6) return false;
+      return /翻译|互译|传译|单向|双向|语言|英语|粤语|普通话|日语|韩语/.test(text);
+    }
+
+    async function prefetchAssistantPlan(transcript, requestId) {
+      if (state.prefetchInFlight || requestId !== state.previewRequestId) return;
+      state.prefetchInFlight = true;
+      const formData = new FormData();
+      formData.append('transcript', transcript);
+      formData.append('context', JSON.stringify(getAssistantContext()));
+      formData.append('history', JSON.stringify(state.assistantHistory));
+
+      try {
+        const response = await fetch('/api/assistant/plan', {
+          method: 'POST',
+          body: formData,
+        });
+        if (!response.ok || requestId !== state.previewRequestId) return;
+        const data = await response.json();
+        if (!_transcriptsCompatibleClient(transcript, data.transcript || transcript)) return;
+        state.assistantPrefetch = {
+          transcript: data.transcript || transcript,
+          plan: {
+            intent: data.intent,
+            reply: data.reply,
+            actions: data.actions,
+            command: data.command,
+          },
+        };
+        applyPreviewHints(
+          {
+            confidence: 'high',
+            intent: data.intent,
+            actions: data.actions,
+            command: data.command,
+          },
+          { optimistic: true },
+        );
+      } catch (_) {
+      } finally {
+        state.prefetchInFlight = false;
+      }
+    }
+
+    function _transcriptsCompatibleClient(left, right) {
+      const a = (left || '').trim();
+      const b = (right || '').trim();
+      if (!a || !b) return false;
+      if (a === b || a.includes(b) || b.includes(a)) return true;
+      const shared = [...a].filter(char => b.includes(char)).length;
+      return shared / Math.max(a.length, b.length) >= 0.72;
+    }
+
+    async function runAssistantPreview(requestId) {
+      if (state.previewInFlight || requestId !== state.previewRequestId) return;
+      const blob = buildUtteranceWav();
+      if (!blob || blob.size <= 44) return;
+
+      state.previewInFlight = true;
+      const formData = new FormData();
+      formData.append('audio', blob, 'preview.wav');
+      formData.append('context', JSON.stringify(getAssistantContext()));
+
+      try {
+        const response = await fetch('/api/assistant/preview', {
+          method: 'POST',
+          body: formData,
+        });
+        if (!response.ok || requestId !== state.previewRequestId) return;
+        const data = await response.json();
+        state.assistantPreview = data;
+
+        const transcript = data.transcript || '';
+        if (transcript && transcript !== state.lastPreviewTranscript) {
+          setUi('active', '正在收音', `已听到：${transcript}`);
+        }
+        const stableTranscript = transcript && transcript === state.lastPreviewTranscript;
+        state.lastPreviewTranscript = transcript;
+
+        applyPreviewHints(data.hints, { optimistic: true });
+        if (
+          transcript
+          && shouldPrefetchAssistantPlan(transcript)
+          && (data.hints?.confidence === 'high' || stableTranscript)
+        ) {
+          void prefetchAssistantPlan(transcript, requestId);
+        }
+        state.previousPreviewTranscript = transcript;
+      } catch (_) {
+      } finally {
+        state.previewInFlight = false;
+      }
+    }
+
+    function maybeScheduleAssistantPreview(now) {
+      if (state.appMode !== 'assistant' || !state.recording || state.busy || state.speaking) return;
+      const duration = now - state.voiceStartedAt;
+      if (duration < MIN_PREVIEW_MS) return;
+      if (now - state.lastPreviewAt < PREVIEW_INTERVAL_MS) return;
+      if (state.previewInFlight) return;
+
+      state.lastPreviewAt = now;
+      const requestId = state.previewRequestId;
+      void runAssistantPreview(requestId);
+    }
+
+    function updateModeBadge() {
+      const isAssistant = state.appMode === 'assistant';
+      modeBadge.textContent = isAssistant ? 'AI 助手' : '实时翻译';
+      modeBadge.classList.toggle('assistant', isAssistant);
+      modeBadge.classList.toggle('translating', !isAssistant);
+    }
+
+    function getAssistantContext() {
+      return {
+        mode: state.appMode,
+        source_language: sourceLanguage.value,
+        target_language: targetLanguage.value,
+        one_way: oneWayMode.checked,
+        voice_language: voiceLanguage.value || targetLanguage.value,
+      };
+    }
+
+    function setAppMode(mode) {
+      if (mode !== 'assistant' && mode !== 'translating') return;
+      state.appMode = mode;
+      updateModeBadge();
+      updateVoiceCommandHint();
+      saveSessionPreferences();
+    }
+
+    function applyAssistantActions(actions = {}) {
+      if (!actions || typeof actions !== 'object') return;
+      if (actions.mode === 'assistant' || actions.mode === 'translating') {
+        setAppMode(actions.mode);
+      }
+      let changed = false;
+      if (actions.source_language) {
+        sourceLanguage.value = actions.source_language;
+        changed = true;
+      }
+      if (actions.target_language) {
+        targetLanguage.value = actions.target_language;
+        changed = true;
+      }
+      if (typeof actions.one_way === 'boolean') {
+        oneWayMode.checked = actions.one_way;
+        changed = true;
+      }
+      if (changed) {
+        keepLanguagesDistinct(sourceLanguage);
+        updateLanguageTriggers();
+        updateVoiceLanguageOptions(actions.voice_language || voiceLanguage.value);
+        saveSessionPreferences();
+      }
+    }
+
+    function getActiveModeHint() {
+      if (state.appMode === 'assistant') {
+        return '你好，我是声桥助手。可以说「开始普通话和英语互译」进入翻译。';
+      }
+      return `请使用${languageLabel(sourceLanguage.value)}或${languageLabel(targetLanguage.value)}说话。`;
+    }
+
+    function updateVoiceCommandHint() {
+      if (!VOICE_ONLY) {
+        voiceCommandHint.hidden = true;
+        return;
+      }
+      voiceCommandHint.hidden = false;
+      if (state.appMode === 'assistant') {
+        voiceCommandHint.textContent = state.running
+          ? '对助手说：开始互译 · 交换语言 · 停止 · 退出翻译'
+          : '说「开始」恢复 · 也可以直接说翻译需求';
+        return;
+      }
+      voiceCommandHint.textContent = state.running
+        ? '语音指令：停止 · 回到助手 · 交换语言 · 单向传译 · 双向传译'
+        : '语音指令：开始 · 停止 · 回到助手 · 交换语言 · 单向传译 · 双向传译';
+    }
+
+    function saveSessionPreferences() {
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+        source: sourceLanguage.value,
+        target: targetLanguage.value,
+        oneWay: oneWayMode.checked,
+        voice: voiceLanguage.value || targetLanguage.value,
+        appMode: state.appMode,
+      }));
+    }
+
+    function loadSessionPreferences() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null');
+        if (!saved || typeof saved !== 'object') return;
+        if (saved.source) sourceLanguage.value = saved.source;
+        if (saved.target) targetLanguage.value = saved.target;
+        if (typeof saved.oneWay === 'boolean') oneWayMode.checked = saved.oneWay;
+        if (saved.appMode === 'assistant' || saved.appMode === 'translating') {
+          state.appMode = saved.appMode;
+        }
+        updateLanguageTriggers();
+        updateVoiceLanguageOptions(saved.voice || targetLanguage.value);
+        updateModeBadge();
+      } catch (_) {}
+    }
+
+    function applyVoiceCommandFeedback(message) {
+      showLatestExchange('', message);
+      setUi(state.running ? 'active' : '', state.running ? '正在聆听' : '已暂停', message);
+    }
+
+    async function handleVoiceCommand(command) {
+      switch (command) {
+        case 'stop':
+          if (state.running) stopConversation(false);
+          applyVoiceCommandFeedback('已停止聆听，说「开始」可继续。');
+          break;
+        case 'start':
+          if (!state.running) {
+            const ok = await startConversation();
+            if (!ok) applyVoiceCommandFeedback('麦克风未就绪，请轻触屏幕后重试。');
+          } else {
+            applyVoiceCommandFeedback('已在聆听中。');
+          }
+          break;
+        case 'swap': {
+          const source = sourceLanguage.value;
+          sourceLanguage.value = targetLanguage.value;
+          targetLanguage.value = source;
+          updateLanguageTriggers();
+          updateVoiceLanguageOptions(targetLanguage.value);
+          saveSessionPreferences();
+          applyVoiceCommandFeedback(`已切换为${languageLabel(sourceLanguage.value)} ⇄ ${languageLabel(targetLanguage.value)}。`);
+          break;
+        }
+        case 'one_way_on':
+          oneWayMode.checked = true;
+          updateVoiceLanguageOptions();
+          saveSessionPreferences();
+          applyVoiceCommandFeedback(`已开启单向传译，仅播放${languageLabel(voiceLanguage.value)}。`);
+          break;
+        case 'one_way_off':
+          oneWayMode.checked = false;
+          updateVoiceLanguageOptions();
+          saveSessionPreferences();
+          applyVoiceCommandFeedback('已切换为双向传译。');
+          break;
+        case 'to_assistant':
+          setAppMode('assistant');
+          applyVoiceCommandFeedback('已回到 AI 助手，可以说你的需求。');
+          break;
+        default:
+          break;
+      }
+      updateVoiceCommandHint();
+    }
+
+    async function bootstrapVoiceSession() {
+      document.body.classList.toggle('voice-only', VOICE_ONLY);
+      if (VOICE_ONLY && !SETUP_MODE) openSettings.style.display = 'none';
+      updateVoiceCommandHint();
+      if (!VOICE_ONLY) return;
+      setUi('', '正在启动', '请允许麦克风权限…');
+      const ok = await startConversation();
+      if (!ok) {
+        setUi('', '准备就绪', '轻触屏幕任意位置开始聆听');
+        document.body.addEventListener('pointerdown', () => { void startConversation(); }, { once: true });
+      }
+    }
+
+    function setSettingsStatus(message, isError = false) {
+      settingsStatus.textContent = message;
+      settingsStatus.classList.toggle('error', isError);
+    }
+
+    function closeSettingsPanel() {
+      settingsBackdrop.classList.remove('open');
+      settingsBackdrop.setAttribute('aria-hidden', 'true');
+    }
+
+    async function loadSettingsStatus() {
+      try {
+        const response = await fetch('/api/settings');
+        if (!response.ok) throw new Error(`服务返回 ${response.status}`);
+        const data = await response.json();
+        const wechat = data.wechat || {};
+        if (wechat.delivery_mode === 'webhook') {
+          setSettingsStatus('当前已启用企业微信机器人 Webhook。');
+        } else if (wechat.delivery_mode === 'app') {
+          setSettingsStatus('当前已启用企业微信自建应用单聊。');
+        } else {
+          setSettingsStatus('尚未配置企业微信通知。');
+        }
+        if (wechat.api_base) settingsApiBase.value = wechat.api_base;
+      } catch (error) {
+        setSettingsStatus(`读取设置失败：${error.message}`, true);
+      }
+    }
+
+    openSettings.addEventListener('click', () => {
+      settingsBackdrop.classList.add('open');
+      settingsBackdrop.setAttribute('aria-hidden', 'false');
+      settingsSecret.value = '';
+      loadSettingsStatus();
+    });
+    closeSettings.addEventListener('click', closeSettingsPanel);
+    cancelSettings.addEventListener('click', closeSettingsPanel);
+    settingsBackdrop.addEventListener('click', event => {
+      if (event.target === settingsBackdrop) closeSettingsPanel();
+    });
+
+    settingsForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      setSettingsStatus('正在保存设置…');
+      const payload = {
+        webhook_url: settingsWebhook.value.trim(),
+        corp_id: settingsCorpId.value.trim(),
+        agent_id: settingsAgentId.value.trim(),
+        secret: settingsSecret.value,
+        to_user: settingsToUser.value.trim(),
+        api_base: settingsApiBase.value.trim(),
+      };
+      try {
+        const response = await fetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || `服务返回 ${response.status}`);
+        settingsSecret.value = '';
+        const mode = data.wechat?.delivery_mode;
+        setSettingsStatus(mode === 'webhook'
+          ? '已保存，当前使用企业微信机器人 Webhook。'
+          : mode === 'app'
+            ? '已保存，当前使用企业微信自建应用单聊。'
+            : '已保存，但尚未启用企业微信通知。');
+      } catch (error) {
+        setSettingsStatus(`保存失败：${error.message}`, true);
+      }
+    });
+
+    clearSettings.addEventListener('click', async () => {
+      if (!window.confirm('确定清空企业微信配置吗？')) return;
+      setSettingsStatus('正在清空设置…');
+      try {
+        const response = await fetch('/api/settings/wechat', { method: 'DELETE' });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || `服务返回 ${response.status}`);
+        settingsWebhook.value = '';
+        settingsCorpId.value = '';
+        settingsAgentId.value = '';
+        settingsSecret.value = '';
+        settingsToUser.value = '';
+        settingsStatus.textContent = '企业微信配置已清空。';
+      } catch (error) {
+        setSettingsStatus(`清空失败：${error.message}`, true);
+      }
+    });
+
+    window.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && settingsBackdrop.classList.contains('open')) closeSettingsPanel();
+    });
+
+    function updateLanguageTriggers() {
+      languageTriggers.forEach(trigger => {
+        const select = document.querySelector(`#${trigger.dataset.languageSelect}`);
+        trigger.textContent = select.options[select.selectedIndex].text;
+      });
+    }
+
+    function updateVoiceLanguageOptions(preferred = '') {
+      const pair = [sourceLanguage.value, targetLanguage.value];
+      const current = preferred || voiceLanguage.value || targetLanguage.value;
+      voiceLanguage.replaceChildren(...pair.map(code => {
+        const option = document.createElement('option');
+        option.value = code;
+        option.textContent = languageLabel(code);
+        return option;
+      }));
+      voiceLanguage.value = pair.includes(current) ? current : targetLanguage.value;
+      voiceLanguageControl.hidden = !oneWayMode.checked;
+      modeDescription.textContent = oneWayMode.checked
+        ? `仅播放${languageLabel(voiceLanguage.value)}，另一方向发到企业微信`
+        : '两种语言都播放';
+    }
+
+    function markWheelSelection(value) {
+      pendingWheelValue = value;
+      wheelList.querySelectorAll('.wheel-option').forEach(item => {
+        const selected = item.dataset.value === value;
+        item.classList.toggle('selected', selected);
+        item.setAttribute('aria-selected', String(selected));
+      });
+    }
+
+    function closeLanguageWheel() {
+      languageWheel.classList.remove('open');
+      languageWheel.setAttribute('aria-hidden', 'true');
+      activeWheelSelect = null;
+    }
+
+    function openLanguageWheel(select) {
+      activeWheelSelect = select;
+      pendingWheelValue = select.value;
+      wheelTitle.textContent = select === sourceLanguage ? '选择语言一' : '选择语言二';
+      wheelList.replaceChildren(...Array.from(select.options, option => {
+        const item = document.createElement('li');
+        item.className = 'wheel-option';
+        item.dataset.value = option.value;
+        item.textContent = option.text;
+        item.setAttribute('role', 'option');
+        item.addEventListener('click', () => {
+          markWheelSelection(option.value);
+          item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        return item;
+      }));
+      markWheelSelection(select.value);
+      languageWheel.classList.add('open');
+      languageWheel.setAttribute('aria-hidden', 'false');
+      requestAnimationFrame(() => wheelList.querySelector('.selected')?.scrollIntoView({ block: 'center' }));
+    }
+
+    languageTriggers.forEach(trigger => trigger.addEventListener('click', () => {
+      openLanguageWheel(document.querySelector(`#${trigger.dataset.languageSelect}`));
+    }));
+    wheelList.addEventListener('scroll', () => {
+      clearTimeout(wheelScrollTimer);
+      wheelScrollTimer = setTimeout(() => {
+        const center = wheelList.getBoundingClientRect().top + wheelList.clientHeight / 2;
+        const closest = Array.from(wheelList.children).reduce((best, item) => {
+          const distance = Math.abs(item.getBoundingClientRect().top + item.clientHeight / 2 - center);
+          return !best || distance < best.distance ? { item, distance } : best;
+        }, null);
+        if (closest) markWheelSelection(closest.item.dataset.value);
+      }, 80);
+    }, { passive: true });
+    cancelWheel.addEventListener('click', closeLanguageWheel);
+    confirmWheel.addEventListener('click', () => {
+      if (!activeWheelSelect || !pendingWheelValue) return closeLanguageWheel();
+      activeWheelSelect.value = pendingWheelValue;
+      keepLanguagesDistinct(activeWheelSelect);
+      updateLanguageTriggers();
+      closeLanguageWheel();
+    });
+    languageWheel.addEventListener('click', event => {
+      if (event.target === languageWheel) closeLanguageWheel();
+    });
+
+    function keepLanguagesDistinct(changed) {
+      if (sourceLanguage.value !== targetLanguage.value) return;
+      const other = changed === sourceLanguage ? targetLanguage : sourceLanguage;
+      const fallback = Array.from(other.options).find(option => option.value !== changed.value);
+      if (fallback) other.value = fallback.value;
+    }
+
+    sourceLanguage.addEventListener('change', () => {
+      keepLanguagesDistinct(sourceLanguage);
+      updateLanguageTriggers();
+      updateVoiceLanguageOptions();
+      saveSessionPreferences();
+    });
+    targetLanguage.addEventListener('change', () => {
+      keepLanguagesDistinct(targetLanguage);
+      updateLanguageTriggers();
+      updateVoiceLanguageOptions();
+      saveSessionPreferences();
+    });
+    swapLanguage.addEventListener('click', () => {
+      const source = sourceLanguage.value;
+      sourceLanguage.value = targetLanguage.value;
+      targetLanguage.value = source;
+      updateLanguageTriggers();
+      updateVoiceLanguageOptions(targetLanguage.value);
+      saveSessionPreferences();
+    });
+    oneWayMode.addEventListener('change', () => {
+      updateVoiceLanguageOptions();
+      saveSessionPreferences();
+    });
+    voiceLanguage.addEventListener('change', () => {
+      updateVoiceLanguageOptions(voiceLanguage.value);
+      saveSessionPreferences();
+    });
+    loadSessionPreferences();
+    updateLanguageTriggers();
+    updateVoiceLanguageOptions(targetLanguage.value);
+    updateModeBadge();
+    void bootstrapVoiceSession();
+
+    function setUi(mode, status, hint = '') {
+      card.classList.remove('active', 'processing', 'playing');
+      if (mode) card.classList.add(mode);
+      statusEl.classList.remove('error');
+      statusEl.textContent = status;
+      hintEl.textContent = hint;
+    }
+
+    function updateVoiceShape(level, now) {
+      const amplitude = level * 13;
+      const phase = now * 0.011;
+      const offsets = [0, 1.8, 3.7, 5.2, .9, 2.6, 4.4, 6.1];
+      offsets.forEach((offset, index) => {
+        const radius = 50 + Math.sin(phase + offset) * amplitude;
+        toggleBtn.style.setProperty(`--blob-${index + 1}`, `${radius.toFixed(2)}%`);
+      });
+      toggleBtn.style.setProperty('--blob-rotate', `${(Math.sin(phase * .7) * level * 2.2).toFixed(2)}deg`);
+      toggleBtn.style.setProperty('--blob-scale', (1 + level * .045).toFixed(3));
+      toggleBtn.style.setProperty('--blob-halo-scale', (1 + level * .12).toFixed(3));
+    }
+
+    function resetVoiceShape() {
+      for (let index = 1; index <= 8; index++) toggleBtn.style.removeProperty(`--blob-${index}`);
+      toggleBtn.style.removeProperty('--blob-rotate');
+      toggleBtn.style.removeProperty('--blob-scale');
+      toggleBtn.style.removeProperty('--blob-halo-scale');
+    }
+
+    function setError(message) {
+      card.classList.remove('active', 'processing', 'playing');
+      document.documentElement.style.setProperty('--voice-level', '0');
+      resetVoiceShape();
+      statusEl.classList.add('error');
+      statusEl.textContent = '出现错误';
+      hintEl.textContent = message;
+    }
+
+    function decodeTranscriptHeader(value) {
+      if (!value) return '';
+      try {
+        const bytes = Uint8Array.from(atob(value), character => character.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function showLatestExchange(original, translation = '') {
+      latestTranslationEl.textContent = translation;
+      latestOriginalEl.textContent = original;
+      latestExchangeEl.classList.toggle('has-text', Boolean(translation || original));
+    }
+
+    function resampleToTargetRate(samples, inputRate, outputRate = TARGET_SAMPLE_RATE) {
+      if (inputRate === outputRate) return samples;
+      const outputLength = Math.max(1, Math.round(samples.length * outputRate / inputRate));
+      const output = new Float32Array(outputLength);
+      const ratio = inputRate / outputRate;
+      for (let i = 0; i < outputLength; i++) {
+        const srcIndex = i * ratio;
+        const idx = Math.floor(srcIndex);
+        const frac = srcIndex - idx;
+        const a = samples[idx] || 0;
+        const b = samples[idx + 1] || a;
+        output[i] = a + (b - a) * frac;
+      }
+      return output;
+    }
+
+    async function warmConnection() {
+      try {
+        await fetch('/health', { cache: 'no-store' });
+      } catch (_) {}
+    }
+
+    function cloneSamples(float32Array) {
+      return new Float32Array(float32Array);
+    }
+
+    function totalSamples(chunks) {
+      return chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+    }
+
+    function trimPreRoll(sampleRate) {
+      const maxSamples = Math.round(sampleRate * PRE_ROLL_MS / 1000);
+      let count = totalSamples(state.preRoll);
+      while (state.preRoll.length > 1 && count > maxSamples) {
+        count -= state.preRoll[0].length;
+        state.preRoll.shift();
+      }
+    }
+
+    function mergeChunks(chunks) {
+      const length = totalSamples(chunks);
+      const merged = new Float32Array(length);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.length;
+      }
+      return merged;
+    }
+
+    function floatTo16BitWav(samples, sampleRate) {
+      const buffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buffer);
+
+      function writeString(offset, value) {
+        for (let i = 0; i < value.length; i++) {
+          view.setUint8(offset + i, value.charCodeAt(i));
+        }
+      }
+
+      writeString(0, 'RIFF');
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeString(8, 'WAVE');
+      writeString(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, 1, true); // mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeString(36, 'data');
+      view.setUint32(40, samples.length * 2, true);
+
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++, offset += 2) {
+        const value = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, value < 0 ? value * 0x8000 : value * 0x7fff, true);
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    async function startConversation() {
+      try {
+        state.stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+          }
+        });
+
+        state.audioContext = new AudioContext({ sampleRate: TARGET_SAMPLE_RATE });
+        await state.audioContext.resume();
+        state.source = state.audioContext.createMediaStreamSource(state.stream);
+        // ScriptProcessor 已弃用，但在 Chrome/Edge 中兼容性好，适合无需构建工具的验证 Demo。
+        state.processor = state.audioContext.createScriptProcessor(2048, 1, 1);
+        state.silentGain = state.audioContext.createGain();
+        state.silentGain.gain.value = 0;
+        state.source.connect(state.processor);
+        state.processor.connect(state.silentGain);
+        state.silentGain.connect(state.audioContext.destination);
+        state.processor.onaudioprocess = handleAudioFrame;
+
+        void warmConnection();
+        state.running = true;
+        toggleBtn.textContent = VOICE_ONLY ? '聆听中' : '结束对话';
+        toggleBtn.classList.add('stop');
+        setUi('active', '正在聆听', getActiveModeHint());
+        updateVoiceCommandHint();
+        return true;
+      } catch (error) {
+        setError(`无法使用麦克风：${error.message}`);
+        return false;
+      }
+    }
+
+    function stopConversation(clearExchange = true) {
+      state.running = false;
+      state.busy = false;
+      state.speaking = false;
+      state.recording = false;
+      state.preRoll = [];
+      state.utterance = [];
+      if (state.processor) state.processor.onaudioprocess = null;
+      if (state.currentAudio) {
+        state.currentAudio.pause();
+        state.currentAudio = null;
+      }
+      if (state.stream) state.stream.getTracks().forEach(track => track.stop());
+      if (state.audioContext) state.audioContext.close();
+      state.stream = null;
+      state.audioContext = null;
+      toggleBtn.textContent = VOICE_ONLY ? '已暂停' : '开始对话';
+      toggleBtn.classList.remove('stop');
+      document.documentElement.style.setProperty('--voice-level', '0');
+      resetVoiceShape();
+      if (clearExchange) showLatestExchange('');
+      setUi('', VOICE_ONLY ? '已暂停' : '点击开始对话', VOICE_ONLY ? '说「开始」恢复聆听' : '');
+      updateVoiceCommandHint();
+    }
+
+    function beginUtterance(now) {
+      if (!state.running || state.busy || state.speaking || state.recording) return;
+      state.recording = true;
+      state.voiceStartedAt = now;
+      state.lastVoiceAt = now;
+      resetAssistantPipeline();
+      // 将触发前的短暂音频加入，避免首字被截断。
+      state.utterance = state.preRoll.map(cloneSamples);
+      state.preRoll = [];
+      setUi('active', '正在收音', state.appMode === 'assistant'
+        ? '说完后自然停顿，助手会自动回复。'
+        : '说完后自然停顿，系统会自动翻译并播放。');
+    }
+
+    function finishUtterance() {
+      if (!state.recording || !state.audioContext) return;
+      state.recording = false;
+      state.previewRequestId += 1;
+      const samples = mergeChunks(state.utterance);
+      state.utterance = [];
+      const resampled = resampleToTargetRate(samples, state.audioContext.sampleRate);
+      const wav = floatTo16BitWav(resampled, TARGET_SAMPLE_RATE);
+      const prefetch = state.assistantPrefetch;
+      resetAssistantPipeline();
+      state.assistantPrefetch = prefetch;
+      if (state.appMode === 'assistant') submitAssistantRecording(wav);
+      else submitRecording(wav);
+    }
+
+    function handleAudioFrame(event) {
+      if (!state.running || !state.audioContext) return;
+      const samples = event.inputBuffer.getChannelData(0);
+      const chunk = cloneSamples(samples);
+      const now = performance.now();
+
+      let sum = 0;
+      for (const value of samples) sum += value * value;
+      const rms = Math.sqrt(sum / samples.length);
+      const visualScale = Math.min(1.16, 1 + rms * 2.2);
+      orb.style.setProperty('--level', visualScale.toFixed(3));
+      const voiceLevel = Math.min(1, rms / 0.16);
+      document.documentElement.style.setProperty('--voice-level', voiceLevel.toFixed(3));
+      updateVoiceShape(voiceLevel, now);
+
+      const canListen = !state.busy && !state.speaking && now >= state.cooldownUntil;
+      if (!canListen) {
+        state.preRoll = [];
+        return;
+      }
+
+      if (!state.recording) {
+        state.preRoll.push(chunk);
+        trimPreRoll(state.audioContext.sampleRate);
+        if (rms >= RMS_THRESHOLD) beginUtterance(now);
+      } else {
+        state.utterance.push(chunk);
+        if (rms >= RMS_THRESHOLD) state.lastVoiceAt = now;
+
+        const duration = now - state.voiceStartedAt;
+        const silence = now - state.lastVoiceAt;
+        maybeScheduleAssistantPreview(now);
+        if ((duration >= MIN_UTTERANCE_MS && silence >= SILENCE_TO_END_MS) ||
+            duration >= MAX_UTTERANCE_MS) {
+          finishUtterance();
+        }
+      }
+    }
+
+    async function handleAssistantResult(data) {
+      if (data.command) {
+        await handleVoiceCommand(data.command);
+      } else if (data.intent === 'pause') {
+        await handleVoiceCommand('stop');
+      } else if (data.intent === 'resume') {
+        await handleVoiceCommand('start');
+      }
+      applyAssistantActions(data.actions);
+      if (data.intent === 'enter_translation' || data.actions?.mode === 'translating') {
+        setAppMode('translating');
+      }
+      if (data.intent === 'exit_translation' || data.actions?.mode === 'assistant') {
+        setAppMode('assistant');
+      }
+    }
+
+    async function submitAssistantRecording(blob) {
+      if (!state.running || blob.size <= 44) return;
+      state.busy = true;
+      const prefetched = state.assistantPrefetch;
+      setUi('processing', prefetched ? '助手已预理解' : '助手思考中', prefetched
+        ? '正在确认并切换设置…'
+        : '正在理解你的语音…');
+      let completionHint = getActiveModeHint();
+
+      const formData = new FormData();
+      formData.append('audio', blob, 'utterance.wav');
+      formData.append('context', JSON.stringify(getAssistantContext()));
+      formData.append('history', JSON.stringify(state.assistantHistory));
+      if (prefetched) {
+        formData.append('prefetch_plan', JSON.stringify(prefetched));
+      }
+
+      try {
+        const response = await fetch('/api/assistant/chat', {
+          method: 'POST',
+          body: formData,
+        });
+        if (!response.ok) {
+          let message = `服务返回 ${response.status}`;
+          try {
+            const data = await response.json();
+            if (data.detail) message = data.detail;
+          } catch (_) {}
+          throw new Error(message);
+        }
+
+        const data = await response.json();
+        await handleAssistantResult(data);
+
+        const transcript = data.transcript || '';
+        const reply = data.reply || '';
+        if (transcript) {
+          state.assistantHistory.push({ role: 'user', content: transcript });
+        }
+        if (reply) {
+          state.assistantHistory.push({ role: 'assistant', content: reply });
+          if (state.assistantHistory.length > 12) {
+            state.assistantHistory = state.assistantHistory.slice(-12);
+          }
+        }
+
+        showLatestExchange(transcript, reply);
+        setUi('processing', '助手回复', '正在准备语音播放…');
+
+        const synthForm = new FormData();
+        synthForm.append('text', reply);
+        synthForm.append('target_language', 'mandarin');
+        const audioResponse = await fetch('/api/synthesize-speech', {
+          method: 'POST',
+          body: synthForm,
+        });
+        if (!audioResponse.ok) {
+          let message = `语音合成失败 ${audioResponse.status}`;
+          try {
+            const errorData = await audioResponse.json();
+            if (errorData.detail) message = errorData.detail;
+          } catch (_) {}
+          throw new Error(message);
+        }
+
+        const audioBlob = await audioResponse.blob();
+        await playAssistantReply(audioBlob, reply);
+        completionHint = state.appMode === 'translating'
+          ? `已进入翻译模式，请用${languageLabel(sourceLanguage.value)}或${languageLabel(targetLanguage.value)}说话。`
+          : getActiveModeHint();
+      } catch (error) {
+        setError(error.message);
+        await new Promise(resolve => setTimeout(resolve, 1800));
+      } finally {
+        state.busy = false;
+        state.assistantPrefetch = null;
+        state.cooldownUntil = performance.now() + PLAYBACK_COOLDOWN_MS;
+        state.preRoll = [];
+        if (state.running) setUi('active', '正在聆听', completionHint);
+      }
+    }
+
+    async function submitRecording(blob) {
+      if (!state.running || blob.size <= 44) return;
+      state.busy = true;
+      setUi('processing', '正在识别', '请稍候，系统正在理解你的发言。');
+
+      const formData = new FormData();
+      const requestSource = sourceLanguage.value;
+      const requestTarget = targetLanguage.value;
+      const requestOneWay = oneWayMode.checked;
+      const requestVoice = voiceLanguage.value || requestTarget;
+      formData.append('audio', blob, 'utterance.wav');
+      formData.append('source_language', requestSource);
+      formData.append('target_language', requestTarget);
+      formData.append('one_way', String(requestOneWay));
+      formData.append('voice_language', requestVoice);
+      let completionHint = '请继续说话。';
+
+      try {
+        const utteranceResponse = await fetch('/api/translate-utterance', {
+          method: 'POST',
+          body: formData,
+        });
+        if (!utteranceResponse.ok) {
+          let message = `服务返回 ${utteranceResponse.status}`;
+          try {
+            const data = await utteranceResponse.json();
+            if (data.detail) message = data.detail;
+          } catch (_) {}
+          throw new Error(message);
+        }
+
+        const data = await utteranceResponse.json();
+        if (data.command) {
+          await handleVoiceCommand(data.command);
+          return;
+        }
+
+        const source = data.source_language || requestSource;
+        const target = data.target_language || requestTarget;
+        showLatestExchange(data.transcript, data.translated);
+        setUi('processing', '翻译完成', '正在准备语音播放…');
+
+        if (!data.should_speak) {
+          if (data.wechat_delivery === 'sent') {
+            completionHint = `已将${languageLabel(source)}内容翻译成${languageLabel(target)}并发送到企业微信。`;
+          } else if (data.wechat_delivery === 'failed') {
+            completionHint = `翻译已完成，但企业微信发送失败，请检查 Webhook 或应用配置。`;
+          } else {
+            completionHint = '已完成文字翻译，请先在右上角设置中配置企业微信 Webhook 或自建应用。';
+          }
+          return;
+        }
+
+        const synthForm = new FormData();
+        synthForm.append('text', data.translated);
+        synthForm.append('target_language', target);
+        const audioResponse = await fetch('/api/synthesize-speech', {
+          method: 'POST',
+          body: synthForm,
+        });
+        if (!audioResponse.ok) {
+          let message = `语音合成失败 ${audioResponse.status}`;
+          try {
+            const errorData = await audioResponse.json();
+            if (errorData.detail) message = errorData.detail;
+          } catch (_) {}
+          throw new Error(message);
+        }
+
+        const audioBlob = await audioResponse.blob();
+        await playTranslation(audioBlob, source, target);
+      } catch (error) {
+        setError(error.message);
+        await new Promise(resolve => setTimeout(resolve, 1800));
+      } finally {
+        state.busy = false;
+        state.cooldownUntil = performance.now() + PLAYBACK_COOLDOWN_MS;
+        state.preRoll = [];
+        if (state.running) setUi('active', '正在聆听', completionHint);
+      }
+    }
+
+    function languageLabel(code) {
+      const labels = {
+        mandarin: '普通话', cantonese: '粤语', english: '英语', japanese: '日语',
+        korean: '韩语', french: '法语', german: '德语', spanish: '西班牙语',
+        portuguese: '葡萄牙语', italian: '意大利语', russian: '俄语', arabic: '阿拉伯语',
+        hindi: '印地语', thai: '泰语', vietnamese: '越南语',
+        indonesian: '印度尼西亚语', malay: '马来语'
+      };
+      return labels[code] || '目标语言';
+    }
+
+    async function playAssistantReply(blob, replyText) {
+      state.speaking = true;
+      setUi('playing', '助手播报', replyText);
+
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      state.currentAudio = audio;
+
+      try {
+        await new Promise((resolve, reject) => {
+          audio.onended = resolve;
+          audio.onerror = () => reject(new Error('浏览器无法播放助手语音。'));
+          audio.play().catch(reject);
+        });
+      } finally {
+        URL.revokeObjectURL(url);
+        state.currentAudio = null;
+        state.speaking = false;
+      }
+    }
+
+    async function playTranslation(blob, sourceCode, targetCode) {
+      state.speaking = true;
+      const sourceLabel = languageLabel(sourceCode);
+      const targetLabel = languageLabel(targetCode);
+      setUi('playing', '正在播放译音', `${sourceLabel} ⇄ ${targetLabel}`);
+
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      state.currentAudio = audio;
+
+      try {
+        await new Promise((resolve, reject) => {
+          audio.onended = resolve;
+          audio.onerror = () => reject(new Error('浏览器无法播放翻译语音。'));
+          audio.play().catch(reject);
+        });
+      } finally {
+        URL.revokeObjectURL(url);
+        state.currentAudio = null;
+        state.speaking = false;
+      }
+    }
+
+    async function playPcmTranslation(response, sourceCode, targetCode) {
+      state.speaking = true;
+      const sourceLabel = languageLabel(sourceCode);
+      const targetLabel = languageLabel(targetCode);
+      setUi('playing', '正在播放译音', `${sourceLabel} ⇄ ${targetLabel}`);
+
+      const sampleRate = Number(response.headers.get('X-Audio-Sample-Rate')) || 24000;
+      const reader = response.body.getReader();
+      const context = state.audioContext || new AudioContext();
+      await context.resume();
+      let scheduledUntil = context.currentTime + 0.12;
+      let pending = new Uint8Array(0);
+      let cancelled = false;
+      const sources = [];
+
+      function schedulePcm(bytes) {
+        const usableLength = bytes.length - (bytes.length % 2);
+        if (!usableLength) return;
+        const frames = usableLength / 2;
+        const audioBuffer = context.createBuffer(1, frames, sampleRate);
+        const channel = audioBuffer.getChannelData(0);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, usableLength);
+        for (let index = 0; index < frames; index++) {
+          channel[index] = view.getInt16(index * 2, true) / 32768;
+        }
+        const source = context.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(context.destination);
+        scheduledUntil = Math.max(scheduledUntil, context.currentTime + 0.04);
+        source.start(scheduledUntil);
+        scheduledUntil += audioBuffer.duration;
+        sources.push(source);
+      }
+
+      state.currentAudio = {
+        pause() {
+          cancelled = true;
+          reader.cancel().catch(() => {});
+          sources.forEach(source => {
+            try { source.stop(); } catch (_) {}
+          });
+        },
+      };
+
+      try {
+        while (!cancelled) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          const merged = new Uint8Array(pending.length + value.length);
+          merged.set(pending);
+          merged.set(value, pending.length);
+          const usableLength = merged.length - (merged.length % 2);
+          if (usableLength) schedulePcm(merged.subarray(0, usableLength));
+          pending = merged.subarray(usableLength);
+        }
+        if (!cancelled && scheduledUntil > context.currentTime) {
+          await new Promise(resolve => setTimeout(resolve, (scheduledUntil - context.currentTime) * 1000));
+        }
+      } finally {
+        state.currentAudio = null;
+        state.speaking = false;
+      }
+    }
+
+    toggleBtn.addEventListener('click', () => {
+      if (VOICE_ONLY) return;
+      if (state.running) stopConversation();
+      else void startConversation();
+    });
+  </script>
+</body>
+</html>
